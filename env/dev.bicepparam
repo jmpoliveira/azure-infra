@@ -69,6 +69,9 @@ param modelDeployments = [
 param logAnalyticsName = 'log-ai-dev-swc'
 param appInsightsName = 'appi-ai-dev-swc'
 
+// Serverless workspace for the Teams account-manager PoC (ADR 0003).
+param databricksWorkspaceName = 'dbw-ai-dev-swc'
+
 // Read from the environment so no personal id is committed; the Makefile sets it from
 // `az ad signed-in-user show`. Empty skips the role assignments.
 param developerPrincipalId = readEnvironmentVariable('DEVELOPER_PRINCIPAL_ID', '')

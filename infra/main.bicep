@@ -38,6 +38,9 @@ param logAnalyticsDailyQuotaGb int = 1
 @description('Object id of the developer who gets keyless model access and trace read access; empty skips the role assignments.')
 param developerPrincipalId string = ''
 
+@description('Azure Databricks serverless workspace name (ADR 0003); empty skips the workspace.')
+param databricksWorkspaceName string = ''
+
 var tags = {
   environment: environmentName
   'managed-by': 'bicep'
@@ -79,7 +82,19 @@ module developerAccess 'modules/role-assignments.bicep' = if (!empty(developerPr
   }
 }
 
+module databricks 'modules/databricks.bicep' = if (!empty(databricksWorkspaceName)) {
+  name: 'databricks'
+  params: {
+    location: location
+    workspaceName: databricksWorkspaceName
+    tags: tags
+  }
+}
+
 output foundryAccountEndpoint string = foundry.outputs.accountEndpoint
 output foundryProjectName string = foundry.outputs.projectName
 output modelDeploymentNames string[] = foundry.outputs.deploymentNames
 output appInsightsName string = observability.outputs.appInsightsName
+output databricksWorkspaceUrl string = empty(databricksWorkspaceName)
+  ? ''
+  : databricks!.outputs.workspaceUrl

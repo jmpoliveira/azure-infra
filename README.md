@@ -12,6 +12,9 @@ Infrastructure as code (Bicep) for the Azure resources shared by
   connected to Foundry so agent traces show in the Foundry portal.
 - **Access**: data-plane roles for a developer: keyless (Microsoft Entra ID) model calls and read
   access to the traces.
+- **Azure Databricks** (optional): a serverless, Premium workspace for the account-manager proof
+  of concept (an agent in Teams reading customer data with per-user Unity Catalog row filters).
+  See [ADR 0003](docs/adr/0003-databricks-serverless-workspace.md).
 
 Why Bicep, why a separate repository, and why the existing resources are adopted instead of
 recreated: [ADR 0001](docs/adr/0001-bicep-for-shared-azure-resources.md). Where the models
@@ -26,6 +29,7 @@ infra/
   modules/foundry.bicep         account, project, deployments, Application Insights connection
   modules/observability.bicep   Log Analytics (with a daily cap) + Application Insights
   modules/role-assignments.bicep  roles for one principal
+  modules/databricks.bicep      serverless Azure Databricks workspace (optional)
 env/dev.bicepparam              values for the dev environment
 bicepconfig.json                linter rules (secrets, unused parameters, API versions)
 ```
@@ -80,6 +84,11 @@ not the portal.
   spans reach it through the collector in `docker-env` (configured there, not here).
 - **Cost guard**: Log Analytics stops ingesting for the day after 1 GB
   (`logAnalyticsDailyQuotaGb`).
+- **Databricks**: register the provider once (`az provider register --namespace
+  Microsoft.Databricks`). Open the workspace from the `databricksWorkspaceUrl` output; an
+  Entra ID Global Administrator must sign in once to `https://accounts.azuredatabricks.net` to
+  become the first account admin. Catalogs, tables and SQL warehouses are created inside
+  Databricks, not here (ADR 0003).
 
 ## CI
 

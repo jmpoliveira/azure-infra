@@ -2,7 +2,9 @@
 
 Bicep for the Azure resources shared by ai-agent-service and rag-ingestion-service: Microsoft
 Foundry (account, project, model deployments), Log Analytics + Application Insights, and
-data-plane role assignments. Design: docs/adr/0001-bicep-for-shared-azure-resources.md.
+data-plane role assignments, plus an optional Azure Databricks serverless workspace for the
+account-manager PoC. Design: docs/adr/0001-bicep-for-shared-azure-resources.md; Databricks:
+docs/adr/0003-databricks-serverless-workspace.md.
 
 ## Rules
 
