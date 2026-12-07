@@ -1,5 +1,6 @@
 // Shared Azure resources for the AI projects (ai-agent-service, rag-ingestion-service):
 // Microsoft Foundry with its model deployments, observability, and data-plane role assignments.
+// Optionally: a Databricks workspace (ADR 0003) and the mcp-server on Container Apps (ADR 0004).
 // Deployed to one resource group, in incremental mode (resources not described here are left alone).
 targetScope = 'resourceGroup'
 
@@ -40,6 +41,33 @@ param developerPrincipalId string = ''
 
 @description('Azure Databricks serverless workspace name (ADR 0003); empty skips the workspace.')
 param databricksWorkspaceName string = ''
+
+// ---- Workloads on Azure Container Apps (ADR 0004). Two stages: the registry and the identity
+// first (to push the image and grant the identity in Databricks), then the app.
+
+@description('Container registry name (ADR 0004); empty skips the registry, the identity and the app.')
+param containerRegistryName string = ''
+
+@description('User-assigned managed identity of mcp-server.')
+param mcpServerIdentityName string = ''
+
+@description('Container Apps environment name.')
+param containerAppsEnvironmentName string = ''
+
+@description('mcp-server container app name.')
+param mcpServerAppName string = ''
+
+@description('mcp-server image in the registry (name:tag); empty deploys stage 1 only (no environment, no app).')
+param mcpServerImage string = ''
+
+@description('OpenTelemetry Collector contrib image imported into the registry (name:tag).')
+param otelCollectorImage string = ''
+
+@description('Application id of the mcp-server app registration (token audience).')
+param mcpApiClientId string = ''
+
+@description('Id of the Databricks SQL warehouse mcp-server queries.')
+param databricksWarehouseId string = ''
 
 var tags = {
   environment: environmentName
@@ -91,6 +119,57 @@ module databricks 'modules/databricks.bicep' = if (!empty(databricksWorkspaceNam
   }
 }
 
+module registry 'modules/container-registry.bicep' = if (!empty(containerRegistryName)) {
+  name: 'container-registry'
+  params: {
+    location: location
+    registryName: containerRegistryName
+    tags: tags
+  }
+}
+
+module mcpServerIdentity 'modules/workload-identity.bicep' = if (!empty(containerRegistryName)) {
+  name: 'mcp-server-identity'
+  params: {
+    location: location
+    identityName: mcpServerIdentityName
+    registryName: registry!.outputs.registryName
+    tags: tags
+  }
+}
+
+var deployMcpServerApp = !empty(containerRegistryName) && !empty(mcpServerImage) && !empty(databricksWorkspaceName)
+
+module containerAppsEnvironment 'modules/container-apps-environment.bicep' = if (deployMcpServerApp) {
+  name: 'container-apps-environment'
+  params: {
+    location: location
+    environmentName: containerAppsEnvironmentName
+    workspaceName: observability.outputs.workspaceName
+    tags: tags
+  }
+}
+
+module mcpServerApp 'modules/mcp-server-app.bicep' = if (deployMcpServerApp) {
+  name: 'mcp-server-app'
+  params: {
+    location: location
+    appName: mcpServerAppName
+    environmentId: containerAppsEnvironment!.outputs.environmentId
+    environmentDefaultDomain: containerAppsEnvironment!.outputs.defaultDomain
+    identityId: mcpServerIdentity!.outputs.identityId
+    identityClientId: mcpServerIdentity!.outputs.clientId
+    registryLoginServer: registry!.outputs.loginServer
+    image: mcpServerImage
+    collectorImage: otelCollectorImage
+    apiClientId: mcpApiClientId
+    databricksHost: databricks!.outputs.workspaceUrl
+    databricksWarehouseId: databricksWarehouseId
+    appInsightsName: observability.outputs.appInsightsName
+    tags: tags
+  }
+}
+
 output foundryAccountEndpoint string = foundry.outputs.accountEndpoint
 output foundryProjectName string = foundry.outputs.projectName
 output modelDeploymentNames string[] = foundry.outputs.deploymentNames
@@ -98,3 +177,11 @@ output appInsightsName string = observability.outputs.appInsightsName
 output databricksWorkspaceUrl string = empty(databricksWorkspaceName)
   ? ''
   : databricks!.outputs.workspaceUrl
+output containerRegistryLoginServer string = empty(containerRegistryName)
+  ? ''
+  : registry!.outputs.loginServer
+// Application id of the identity in Databricks (add it as a Microsoft Entra ID managed service principal).
+output mcpServerIdentityClientId string = empty(containerRegistryName)
+  ? ''
+  : mcpServerIdentity!.outputs.clientId
+output mcpServerUrl string = deployMcpServerApp ? mcpServerApp!.outputs.mcpUrl : ''

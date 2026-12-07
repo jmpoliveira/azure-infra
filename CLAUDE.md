@@ -18,4 +18,7 @@ docs/adr/0003-databricks-serverless-workspace.md.
 - API versions: newest GA (non-preview) version the Bicep CLI knows; check with
   `bicep build` (BCP081 means the version does not exist).
 - `make check` (build + lint) must pass; it is what CI runs.
+- Ids that differ per tenant (app ids, warehouse ids) and image tags come from the environment through
+  `readEnvironmentVariable` in `env/*.bicepparam` (mcp-server: `MCP_SERVER_IMAGE`,
+  `MCP_API_CLIENT_ID`, `DATABRICKS_WAREHOUSE_ID`; ADR 0004 and its runbook).
 - Code, comments, commits and PRs in English.
