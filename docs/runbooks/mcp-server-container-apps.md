@@ -48,6 +48,20 @@ az acr build --registry $ACR --image mcp-server:$TAG .
 az acr repository show-tags --name $ACR --repository mcp-server -o table
 ```
 
+`az acr build` runs on **ACR Tasks**. Subscriptions on free trial or credits (Azure free account, Azure for
+Students, some sponsored plans) get `TasksOperationsNotAllowed`: Tasks are paused for them. Build
+locally with Docker instead (Docker Desktop with WSL integration); the push uses your Entra sign-in,
+not a registry password:
+
+```bash
+az acr login --name $ACR
+docker build --platform linux/amd64 -t $ACR.azurecr.io/mcp-server:$TAG .
+docker push $ACR.azurecr.io/mcp-server:$TAG
+```
+
+Later, the CI pipeline can build and push the image itself (GitHub Actions with OIDC federation and
+`AcrPush`), so no image is ever built on a laptop.
+
 ## 3. Databricks: the managed identity as service principal
 
 Same steps as the spike's `SERVICE_PRINCIPAL_MODE.md` (steps 1 to 3), with the managed identity
@@ -79,6 +93,10 @@ make what-if RG=$RG          # expect + environment, + container app; nothing el
 make deploy  RG=$RG CONFIRM=yes
 az containerapp show -g $RG -n ca-mcp-server-dev --query properties.configuration.ingress.fqdn -o tsv
 ```
+
+If `MCP_SERVER_IMAGE` is set but `MCP_API_CLIENT_ID` or `DATABRICKS_WAREHOUSE_ID` is empty, the what-if
+already fails with a message naming the missing variable (`fail()` in `main.bicep`), instead of creating a
+revision whose server refuses to start. Without `MCP_SERVER_IMAGE` the app is left unchanged.
 
 A new image later: build with a new tag, `export MCP_SERVER_IMAGE=mcp-server:<new tag>`, deploy again
 (a new revision replaces the old one).
@@ -117,6 +135,7 @@ In the spike, `foundry-agent/README.md` section 6: a connection and an agent ver
 
 | Symptom | Likely cause |
 |---|---|
+| `TasksOperationsNotAllowed` on `az acr build` | ACR Tasks are paused for trial/credit subscriptions: build locally with Docker (section 2) |
 | Revision fails, image pull error | `AcrPull` not yet effective (wait a few minutes), or the tag does not exist in the registry |
 | 401 for a valid token | `MCP_API_CLIENT_ID` is not the audience of the token (must be the mcp-am-customers app id) |
 | Tool error, log `Service token (managed identity) refused` | the identity is not added to Databricks, or its grants are missing |

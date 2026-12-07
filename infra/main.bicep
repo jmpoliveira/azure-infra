@@ -138,7 +138,21 @@ module mcpServerIdentity 'modules/workload-identity.bicep' = if (!empty(containe
   }
 }
 
-var deployMcpServerApp = !empty(containerRegistryName) && !empty(mcpServerImage) && !empty(databricksWorkspaceName)
+var mcpServerAppRequested = !empty(containerRegistryName) && !empty(mcpServerImage) && !empty(databricksWorkspaceName)
+var mcpServerAppMissing = filter(
+  [
+    empty(mcpApiClientId) ? 'MCP_API_CLIENT_ID' : ''
+    empty(databricksWarehouseId) ? 'DATABRICKS_WAREHOUSE_ID' : ''
+    empty(otelCollectorImage) ? 'otelCollectorImage' : ''
+  ],
+  name => !empty(name)
+)
+// fail() in the top-level condition (not in module parameters) so that what-if evaluates it: an
+// incomplete configuration stops here with a clear message instead of creating a revision whose
+// server refuses to start.
+var deployMcpServerApp = mcpServerAppRequested && !empty(mcpServerAppMissing)
+  ? fail('MCP_SERVER_IMAGE is set but these values are empty: ${join(mcpServerAppMissing, ', ')}')
+  : mcpServerAppRequested
 
 module containerAppsEnvironment 'modules/container-apps-environment.bicep' = if (deployMcpServerApp) {
   name: 'container-apps-environment'
