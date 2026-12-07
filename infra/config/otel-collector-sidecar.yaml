@@ -1,0 +1,34 @@
+# OpenTelemetry Collector running as a sidecar next to a workload in Azure Container Apps
+# (ADR 0004). The workload exports OTLP/HTTP to localhost:4318; this collector batches the
+# spans and sends them to Application Insights. Passed to the collector as an environment
+# variable (--config=env:OTEL_COLLECTOR_CONFIG), so no custom image is needed.
+receivers:
+  otlp:
+    protocols:
+      http:
+        # Only the containers of the same replica can reach it; the ingress targets the app port.
+        endpoint: 127.0.0.1:4318
+
+processors:
+  # Refuse data before the container runs out of memory, instead of being killed.
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+  batch:
+    timeout: 5s
+
+exporters:
+  azuremonitor:
+    # Container App secret, exposed to this container only as an environment variable.
+    connection_string: ${env:APPLICATIONINSIGHTS_CONNECTION_STRING}
+
+service:
+  telemetry:
+    logs:
+      level: warn
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [azuremonitor]

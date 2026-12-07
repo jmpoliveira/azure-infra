@@ -75,3 +75,17 @@ param databricksWorkspaceName = 'dbw-ai-dev-swc'
 // Read from the environment so no personal id is committed; the Makefile sets it from
 // `az ad signed-in-user show`. Empty skips the role assignments.
 param developerPrincipalId = readEnvironmentVariable('DEVELOPER_PRINCIPAL_ID', '')
+
+// mcp-server on Azure Container Apps (ADR 0004). Stage 1 (MCP_SERVER_IMAGE unset): the registry and
+// the managed identity. Stage 2: the environment and the app, once the image is in the registry.
+param containerRegistryName = 'craidevswc'
+param mcpServerIdentityName = 'id-mcp-server-dev-swc'
+param containerAppsEnvironmentName = 'cae-ai-dev-swc'
+param mcpServerAppName = 'ca-mcp-server-dev'
+param otelCollectorImage = 'otel/opentelemetry-collector-contrib:0.164.0'
+// From the environment, so no id is committed and the image tag changes without a commit:
+//   MCP_SERVER_IMAGE=mcp-server:<git-sha>   MCP_API_CLIENT_ID=<mcp-am-customers app id>
+//   DATABRICKS_WAREHOUSE_ID=<warehouse id>
+param mcpServerImage = readEnvironmentVariable('MCP_SERVER_IMAGE', '')
+param mcpApiClientId = readEnvironmentVariable('MCP_API_CLIENT_ID', '')
+param databricksWarehouseId = readEnvironmentVariable('DATABRICKS_WAREHOUSE_ID', '')
