@@ -93,6 +93,21 @@ same image.
 - **Costs:** the registry (Basic) bills monthly; the app bills only while replicas run; logs and traces
   count against the workspace's daily cap.
 
+## Validation
+
+| Date | Check | Result |
+|---|---|---|
+| 2026-12-05 | Stage 1 what-if and deploy | Registry, managed identity and `AcrPull` created; the other changes were what-if noise (server-set and secret properties). |
+| 2026-12-07 | Images | `az acr build` refused with `TasksOperationsNotAllowed` (ACR Tasks paused for subscriptions on credits); built locally with Docker and pushed with an Entra sign-in instead. Collector imported with `az acr import`. |
+| 2026-12-07 | Stage 2 deploy | Environment and app healthy; `/health` 200; `/mcp` without a token 401. |
+| 2026-12-07 | Account managers through the public endpoint | Correct portfolios; spans in Application Insights from the collector sidecar; Databricks statements run by the managed identity (MSAL managed identity flow works in Container Apps). |
+| 2026-12-07 | Fail fast | With `MCP_SERVER_IMAGE` set and the ids empty, what-if stops with the list of missing values. A `fail()` inside module parameters had instead made what-if skip the nested deployment (`NestedDeploymentShortCircuited`); the check lives in the top-level condition. |
+| 2026-12-09 | Microsoft Foundry agent → this app → Databricks | End-to-end as the account manager, through the Foundry `AgentOnBehalfOfUser` connection. |
+
+Lessons: one request hung before any timeout existed in mcp-server (cause not captured: the replica was
+gone when inspected); mcp-server now bounds every token request and every tool call. Logs of replicas that
+no longer exist are in Log Analytics (`ContainerAppConsoleLogs_CL`, `ContainerAppSystemLogs_CL`).
+
 ## References
 
 - Azure Container Apps: https://learn.microsoft.com/azure/container-apps/overview
