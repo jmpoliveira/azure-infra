@@ -89,3 +89,8 @@ param otelCollectorImage = 'otel/opentelemetry-collector-contrib:0.164.0'
 param mcpServerImage = readEnvironmentVariable('MCP_SERVER_IMAGE', '')
 param mcpApiClientId = readEnvironmentVariable('MCP_API_CLIENT_ID', '')
 param databricksWarehouseId = readEnvironmentVariable('DATABRICKS_WAREHOUSE_ID', '')
+
+// AKS for learning (ADR 0005): one node, 2 vCPU (the subscription allows 4 vCPU in the region, so
+// one surge node fits during upgrades). Stop it when idle: az aks stop -g <rg> -n aks-ai-dev-swc
+param aksClusterName = 'aks-ai-dev-swc'
+param aksNodeVmSize = 'Standard_D2s_v5'

@@ -1,6 +1,7 @@
 // Shared Azure resources for the AI projects (ai-agent-service, rag-ingestion-service):
 // Microsoft Foundry with its model deployments, observability, and data-plane role assignments.
-// Optionally: a Databricks workspace (ADR 0003) and the mcp-server on Container Apps (ADR 0004).
+// Optionally: a Databricks workspace (ADR 0003), the mcp-server on Container Apps (ADR 0004) and an
+// AKS cluster (ADR 0005).
 // Deployed to one resource group, in incremental mode (resources not described here are left alone).
 targetScope = 'resourceGroup'
 
@@ -68,6 +69,14 @@ param mcpApiClientId string = ''
 
 @description('Id of the Databricks SQL warehouse mcp-server queries.')
 param databricksWarehouseId string = ''
+
+// ---- AKS (ADR 0005): needs the registry and the mcp-server identity above.
+
+@description('AKS cluster name; empty skips the cluster.')
+param aksClusterName string = ''
+
+@description('VM size of the AKS node; check the regional vCPU quota first.')
+param aksNodeVmSize string = 'Standard_D2s_v5'
 
 var tags = {
   environment: environmentName
@@ -184,6 +193,19 @@ module mcpServerApp 'modules/mcp-server-app.bicep' = if (deployMcpServerApp) {
   }
 }
 
+module aks 'modules/aks.bicep' = if (!empty(aksClusterName) && !empty(containerRegistryName)) {
+  name: 'aks'
+  params: {
+    location: location
+    clusterName: aksClusterName
+    nodeVmSize: aksNodeVmSize
+    registryName: registry!.outputs.registryName
+    workloadIdentityName: mcpServerIdentity!.outputs.identityName
+    developerPrincipalId: developerPrincipalId
+    tags: tags
+  }
+}
+
 output foundryAccountEndpoint string = foundry.outputs.accountEndpoint
 output foundryProjectName string = foundry.outputs.projectName
 output modelDeploymentNames string[] = foundry.outputs.deploymentNames
@@ -199,3 +221,4 @@ output mcpServerIdentityClientId string = empty(containerRegistryName)
   ? ''
   : mcpServerIdentity!.outputs.clientId
 output mcpServerUrl string = deployMcpServerApp ? mcpServerApp!.outputs.mcpUrl : ''
+output aksClusterName string = empty(aksClusterName) || empty(containerRegistryName) ? '' : aks!.outputs.clusterName
