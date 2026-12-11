@@ -20,6 +20,10 @@ Infrastructure as code (Bicep) for the Azure resources shared by
   the app with an OpenTelemetry Collector sidecar sending traces to Application Insights. See
   [ADR 0004](docs/adr/0004-container-apps-for-mcp-server.md) and the
   [runbook](docs/runbooks/mcp-server-container-apps.md).
+- **AKS** (optional): a one-node cluster (Free tier) with Entra ID sign-in and Azure RBAC, workload
+  identity federated to the mcp-server identity, and `AcrPull` for the nodes. See
+  [ADR 0005](docs/adr/0005-aks-for-learning-and-mcp-server.md) and the
+  [runbook](docs/runbooks/aks-cluster.md).
 
 Why Bicep, why a separate repository, and why the existing resources are adopted instead of
 recreated: [ADR 0001](docs/adr/0001-bicep-for-shared-azure-resources.md). Where the models
@@ -39,6 +43,7 @@ infra/
   modules/workload-identity.bicep           user-assigned managed identity + AcrPull
   modules/container-apps-environment.bicep  Container Apps environment, logs to Log Analytics
   modules/mcp-server-app.bicep              mcp-server + OpenTelemetry Collector sidecar
+  modules/aks.bicep                         AKS cluster, kubelet AcrPull, federated credential
   config/otel-collector-sidecar.yaml        collector configuration (loaded by the app module)
 env/dev.bicepparam              values for the dev environment
 docs/runbooks/                  step-by-step deployments that need manual steps
