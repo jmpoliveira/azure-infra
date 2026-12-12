@@ -94,3 +94,8 @@ param databricksWarehouseId = readEnvironmentVariable('DATABRICKS_WAREHOUSE_ID',
 // one surge node fits during upgrades). Stop it when idle: az aks stop -g <rg> -n aks-ai-dev-swc
 param aksClusterName = 'aks-ai-dev-swc'
 param aksNodeVmSize = 'Standard_D2s_v5'
+
+// Delivery pipeline of mcp-server (ADR 0006). The subject uses GitHub's immutable format: owner and
+// repository ids (public, from `gh api repos/<owner>/<repo>`) and the GitHub environment.
+param mcpServerPipelineIdentityName = 'id-github-mcp-server-dev-swc'
+param mcpServerPipelineSubject = 'repo:jmpoliveira@46966387/mcp-server@1444285098:environment:dev'

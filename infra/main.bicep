@@ -1,7 +1,7 @@
 // Shared Azure resources for the AI projects (ai-agent-service, rag-ingestion-service):
 // Microsoft Foundry with its model deployments, observability, and data-plane role assignments.
-// Optionally: a Databricks workspace (ADR 0003), the mcp-server on Container Apps (ADR 0004) and an
-// AKS cluster (ADR 0005).
+// Optionally: a Databricks workspace (ADR 0003), the mcp-server on Container Apps (ADR 0004), an
+// AKS cluster (ADR 0005) and the identity of the mcp-server delivery pipeline (ADR 0006).
 // Deployed to one resource group, in incremental mode (resources not described here are left alone).
 targetScope = 'resourceGroup'
 
@@ -77,6 +77,14 @@ param aksClusterName string = ''
 
 @description('VM size of the AKS node; check the regional vCPU quota first.')
 param aksNodeVmSize string = 'Standard_D2s_v5'
+
+// ---- Delivery pipeline of mcp-server (ADR 0006): needs the AKS cluster above.
+
+@description('Managed identity of the mcp-server GitHub Actions pipeline; empty skips it.')
+param mcpServerPipelineIdentityName string = ''
+
+@description('GitHub OIDC subject the pipeline identity trusts (repository ids and environment).')
+param mcpServerPipelineSubject string = ''
 
 var tags = {
   environment: environmentName
@@ -206,6 +214,23 @@ module aks 'modules/aks.bicep' = if (!empty(aksClusterName) && !empty(containerR
   }
 }
 
+var deployAks = !empty(aksClusterName) && !empty(containerRegistryName)
+
+module mcpServerPipeline 'modules/github-deployment-identity.bicep' = if (deployAks && !empty(mcpServerPipelineIdentityName)) {
+  name: 'mcp-server-pipeline'
+  params: {
+    location: location
+    identityName: mcpServerPipelineIdentityName
+    federatedSubject: empty(mcpServerPipelineSubject)
+      ? fail('mcpServerPipelineIdentityName is set but mcpServerPipelineSubject is empty')
+      : mcpServerPipelineSubject
+    registryName: registry!.outputs.registryName
+    clusterName: aks!.outputs.clusterName
+    namespaceName: aks!.outputs.workloadNamespaceName
+    tags: tags
+  }
+}
+
 output foundryAccountEndpoint string = foundry.outputs.accountEndpoint
 output foundryProjectName string = foundry.outputs.projectName
 output modelDeploymentNames string[] = foundry.outputs.deploymentNames
@@ -222,3 +247,7 @@ output mcpServerIdentityClientId string = empty(containerRegistryName)
   : mcpServerIdentity!.outputs.clientId
 output mcpServerUrl string = deployMcpServerApp ? mcpServerApp!.outputs.mcpUrl : ''
 output aksClusterName string = empty(aksClusterName) || empty(containerRegistryName) ? '' : aks!.outputs.clusterName
+// Client id of the pipeline identity: the AZURE_CLIENT_ID secret of the GitHub environment.
+output mcpServerPipelineClientId string = deployAks && !empty(mcpServerPipelineIdentityName)
+  ? mcpServerPipeline!.outputs.clientId
+  : ''
