@@ -131,6 +131,40 @@ resource federation 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedI
   }
 }
 
+// The workload namespace as an Azure resource (ADR 0006): Azure RBAC can then grant a pipeline
+// access to this namespace only, and the namespace itself (Pod Security, quota) is a platform object,
+// not part of the application manifests. Adopts the namespace kubectl created; deleting this resource
+// keeps the Kubernetes namespace. Deploying it needs the cluster running.
+resource workloadNamespaceResource 'Microsoft.ContainerService/managedClusters/managedNamespaces@2025-09-01' = {
+  parent: cluster
+  name: workloadNamespace
+  location: location
+  properties: {
+    adoptionPolicy: 'Always'
+    deletePolicy: 'Keep'
+    labels: {
+      'app.kubernetes.io/name': workloadNamespace
+      // Pod Security Admission: reject pods that do not meet the "restricted" profile.
+      'pod-security.kubernetes.io/enforce': 'restricted'
+      'pod-security.kubernetes.io/enforce-version': 'latest'
+    }
+    // The HPA maximum (3) plus one rollout surge pod, each requesting 100m / 128Mi with limits of
+    // 500m / 512Mi, plus a little room for a debug pod.
+    defaultResourceQuota: {
+      cpuRequest: '600m'
+      cpuLimit: '2500m'
+      memoryRequest: '768Mi'
+      memoryLimit: '2560Mi'
+    }
+    // No network policy engine in this cluster (ADR 0005): say so instead of creating policies that
+    // nothing enforces.
+    defaultNetworkPolicy: {
+      ingress: 'AllowAll'
+      egress: 'AllowAll'
+    }
+  }
+}
+
 resource developerClusterUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(developerPrincipalId)) {
   name: guid(cluster.id, developerPrincipalId, aksClusterUserRoleId)
   scope: cluster
@@ -154,3 +188,4 @@ resource developerClusterAdmin 'Microsoft.Authorization/roleAssignments@2022-04-
 output clusterName string = cluster.name
 output oidcIssuerUrl string = cluster.properties.oidcIssuerProfile.issuerURL
 output nodeResourceGroup string = cluster.properties.nodeResourceGroup
+output workloadNamespaceName string = workloadNamespaceResource.name
