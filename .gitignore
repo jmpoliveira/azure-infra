@@ -12,3 +12,6 @@ env/*.local.bicepparam
 .vscode/
 .DS_Store
 .obsidian/
+
+# Kubernetes overlays with real values (connection strings)
+kubernetes/**/overlays/local/
