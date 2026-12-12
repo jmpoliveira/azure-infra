@@ -1,0 +1,21 @@
+# Example overlay with placeholders. Copy this folder to overlays/local (git-ignored), write the real
+# connection string there and apply that copy: kubectl apply -k kubernetes/otel-collector/overlays/local
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: observability
+
+resources:
+  - ../../base
+
+images:
+  # The collector image imported once into the registry (no Docker Hub pulls at runtime); keeps the
+  # tag from the base.
+  - name: otel/opentelemetry-collector-contrib
+    newName: myregistry.azurecr.io/otel/opentelemetry-collector-contrib
+
+secretGenerator:
+  # Application Insights connection string, read only by the gateway (see appinsights.env).
+  - name: appinsights
+    envs:
+      - appinsights.env
